@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClinicalMind - DSM-5-TR & CIE-11 Study Dashboard</title>
+  
+  <!-- Tailwind CSS CDN para estilos y animaciones rápidas -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter para lectura clínica premium -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Alpine.js para interactividad sin necesidad de React -->
+  <script src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    
+    /* Variables de Personalización de Escala */
+    .font-small { font-size: 0.825rem; }
+    .font-normal { font-size: 0.95rem; }
+    .font-large { font-size: 1.05rem; }
+    
+    /* Configuración de densidad visual */
+    .density-compact .density-p { padding: 0.5rem 0.75rem; }
+    .density-compact .density-gap { gap: 0.5rem; }
+    .density-compact .density-my { margin-top: 0.5rem; margin-bottom: 0.5rem; }
+    
+    .density-normal .density-p { padding: 0.875rem 1rem; }
+    .density-normal .density-gap { gap: 1rem; }
+    .density-normal .density-my { margin-top: 1rem; margin-bottom: 1rem; }
+    
+    .density-cozy .density-p { padding: 1.25rem 1.5rem; }
+    .density-cozy .density-gap { gap: 1.5rem; }
+    .density-cozy .density-my { margin-top: 1.5rem; margin-bottom: 1.5rem; }
+
+    /* Efecto Flip Card para las Flashcards */
+    .flip-card-inner {
+      transition: transform 0.6s;
+      transform-style: preserve-3d;
+    }
+    .flipped {
+      transform: rotateY(180deg);
+    }
+    .flip-card-front, .flip-card-back {
+      backface-visibility: hidden;
+    }
+    .flip-card-back {
+      transform: rotateY(180deg);
+    }
+  </style>
+</head>
+<body class="bg-slate-50/50 text-slate-800 min-h-screen">
+
+  <div x-data="clinicalApp()" class="flex flex-col md:flex-row min-h-screen" :class="[ 'font-' + fontSize, 'density-' + density ]">
+    
+    <!-- BARRA LATERAL IZQUIERDA (SIDEBAR) -->
+    <aside class="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-slate-200/60 flex flex-col shrink-0 md:fixed md:inset-y-0 md:left-0 z-50 shadow-sm shadow-slate-100">
+      
+      <!-- LOGO Y TÍTULO -->
+      <div class="p-5 flex items-center justify-between border-b border-slate-100">
+        <div class="flex items-center gap-2.5">
+          <div class="h-9 w-9 rounded-xl bg-teal-500/10 flex items-center justify-center text-teal-600">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-md font-extrabold tracking-tight text-slate-900">ClinicalMind</h1>
+            <p class="text-[10px] font-bold text-slate-400 tracking-wider">DSM-5-TR & CIE-11</p>
+          </div>
+        </div>
+        
+        <!-- Botón menú móvil -->
+        <button @click="mobileMenuOpen = !mobileMenuOpen" class="md:hidden p-1.5 rounded-lg hover:bg-slate-50 text-slate-500 transition-colors">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- NAV ENLACES -->
+      <nav class="p-4 flex-1 space-y-1" :class="mobileMenuOpen ? 'block' : 'hidden md:block'">
+        <template x-for="item in menuItems">
+          <button
+            @click="activeTab = item.id; mobileMenuOpen = false"
+            class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all"
+            :class="activeTab === item.id ? 'bg-teal-50 text-teal-700 font-bold border-teal-100 shadow-sm' : 'text-slate-600 hover:bg-slate-50 border-transparent'"
+          >
+            <span x-html="item.icon" class="w-4.5 h-4.5 shrink-0 opacity-80"></span>
+            <span x-text="item.label"></span>
+          </button>
+        </template>
+      </nav>
+
+      <!-- SESIÓN DE LEO (PERFIL SIMPLIFICADO) -->
+      <div class="p-4 border-t border-slate-100 hidden md:block">
+        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center gap-3">
+          <div class="h-8 w-8 rounded-lg bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-xs">
+            L
+          </div>
+          <div class="min-w-0">
+            <h4 class="text-xs font-bold text-slate-800 truncate">Leo</h4>
+            <p class="text-[10px] text-slate-400 font-medium">Estudiante</p>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- ÁREA DE CONTENIDO -->
+    <div class="flex-1 md:pl-64 flex flex-col min-w-0">
+      
+      <!-- HEADER GLOBAL DEL COMPORTAMIENTO DE IA -->
+      <div x-show="aiLoading" class="bg-teal-500 text-white text-[11px] font-bold px-6 py-2 flex items-center justify-center gap-2 animate-pulse sticky top-0 z-40">
+        <span>⚙️ PROCESANDO EN EL MOTOR SIMULADO DE INTELIGENCIA CLÍNICA DE GEMINI...</span>
+      </div>
+
+      <main class="max-w-5xl mx-auto w-full p-4 md:p-8 space-y-6">
+
+        <!-- TAB 1: DASHBOARD -->
+        <div x-show="activeTab === 'dashboard'" class="space-y-6 animate-fadeIn">
+          
+          <!-- BIENVENIDA SIMPLIFICADA (ESTILO CLARO NOTION) -->
+          <div class="p-6 md:p-8 rounded-2xl bg-white border border-slate-200/50 shadow-sm relative overflow-hidden">
+            <div class="absolute -top-12 -right-12 w-48 h-48 bg-teal-100/10 rounded-full filter blur-2xl"></div>
+            <div class="absolute -bottom-12 -left-12 w-48 h-48 bg-indigo-100/10 rounded-full filter blur-2xl"></div>
+            
+            <div class="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 class="text-3xl font-extrabold tracking-tight text-slate-900">Hola, Leo</h2>
+                <p class="text-xs text-slate-500 font-semibold mt-1 bg-teal-50 text-teal-700 px-2.5 py-1 rounded-full inline-block">Estudiante de psicología</p>
+              </div>
+              <div class="flex items-center gap-2 bg-amber-50/70 p-2.5 px-4 rounded-xl border border-amber-100/50">
+                <span class="text-lg">🔥</span>
+                <div>
+                  <div class="text-[9px] text-slate-400 font-bold uppercase">Racha de estudio</div>
+                  <div class="text-xs font-bold text-amber-700" x-text="stats.streak + ' días seguidos'"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- MÉTRICAS DE RENDIMIENTO -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="p-4 bg-white border border-slate-200/50 rounded-xl shadow-sm">
+              <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">TIEMPO DE ESTUDIO</span>
+              <div class="my-1.5"><span class="text-xl font-extrabold text-slate-900" x-text="stats.hoursStudied + ' h'"></span></div>
+              <span class="text-[10px] bg-sky-50 text-sky-700 border border-sky-100 px-1.5 py-0.5 rounded font-bold">Meta: 20 h semanales</span>
+            </div>
+            <div class="p-4 bg-white border border-slate-200/50 rounded-xl shadow-sm">
+              <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">TARJETAS REVISADAS</span>
+              <div class="my-1.5"><span class="text-xl font-extrabold text-slate-900" x-text="stats.cardsReviewed"></span></div>
+              <span class="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-100 px-1.5 py-0.5 rounded font-bold">87% tasa de acierto</span>
+            </div>
+            <div class="p-4 bg-white border border-slate-200/50 rounded-xl shadow-sm">
+              <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">CASOS RESUELTOS</span>
+              <div class="my-1.5"><span class="text-xl font-extrabold text-slate-900" x-text="stats.casesSolved + '/12'"></span></div>
+              <span class="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-100 px-1.5 py-0.5 rounded font-bold">Completado 33%</span>
+            </div>
+            <div class="p-4 bg-white border border-slate-200/50 rounded-xl shadow-sm">
+              <span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">META DIARIA</span>
+              <div class="my-1.5"><span class="text-xl font-extrabold text-slate-900" x-text="stats.completedToday + '/' + stats.dailyGoalMinutes + ' min'"></span></div>
+              <span class="text-[10px] bg-amber-50 text-amber-700 border border-amber-100 px-1.5 py-0.5 rounded font-bold">¡Objetivo alcanzado!</span>
+            </div>
+          </div>
+
+          <!-- ACCESOS RÁPIDOS Y CATEGORÍAS -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- ACCESOS RÁPIDOS -->
+            <div class="p-5 bg-white border border-slate-200/50 rounded-2xl shadow-sm flex flex-col justify-between">
+              <div>
+                <h3 class="font-bold text-sm text-slate-800 mb-1">Entrenamiento Clínico</h3>
+                <p class="text-[11px] text-slate-400 mb-4">Ingresa rápidamente a cualquiera de los recursos disponibles en el menú lateral.</p>
+              </div>
+              <div class="space-y-1.5">
+                <button @click="activeTab = 'bibliotecas'" class="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-100 text-left flex items-center justify-between text-xs font-semibold text-slate-700 transition-all">
+                  <span>📚 Biblioteca DSM-5-TR / CIE-11</span>
+                  <span class="text-teal-600 font-bold">Ir →</span>
+                </button>
+                <button @click="activeTab = 'comparador'" class="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-100 text-left flex items-center justify-between text-xs font-semibold text-slate-700 transition-all">
+                  <span>⚖️ Comparador Cruzado</span>
+                  <span class="text-indigo-600 font-bold">Ir →</span>
+                </button>
+                <button @click="activeTab = 'analizador'" class="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-100 text-left flex items-center justify-between text-xs font-semibold text-slate-700 transition-all">
+                  <span>🤖 Diagnóstico Asistido</span>
+                  <span class="text-emerald-600 font-bold">Ir →</span>
+                </button>
+                <button @click="activeTab = 'decision_tree'" class="w-full p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-100 text-left flex items-center justify-between text-xs font-semibold text-slate-700 transition-all">
+                  <span>🌿 Árboles Diagnósticos</span>
+                  <span class="text-rose-600 font-bold">Ir →</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- ESPECTROS DIAGNÓSTICOS -->
+            <div class="p-5 bg-white border border-slate-200/50 rounded-2xl shadow-sm lg:col-span-2 space-y-4">
+              <div>
+                <h3 class="font-bold text-sm text-slate-800 mb-1">Clasificación de Espectros Principales</h3>
+                <p class="text-[11px] text-slate-400">Pulsa sobre un espectro para cargarlo directamente en tu área de estudio.</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div @click="activeTab = 'bibliotecas'; selectedTrastornoId = 't3'" class="p-3 bg-cyan-50/40 border border-cyan-100 hover:bg-cyan-50 rounded-xl cursor-pointer transition-all">
+                  <div class="flex items-center justify-between font-bold text-xs text-cyan-800">
+                    <span>Neurodesarrollo</span>
+                    <span class="bg-white/80 px-1.5 py-0.5 rounded text-[9px]">TDAH, TEA</span>
+                  </div>
+                  <p class="text-[10px] text-cyan-700/80 mt-1.5 leading-relaxed">Trastornos de inicio temprano en el desarrollo evolutivo.</p>
+                </div>
+                
+                <div @click="activeTab = 'bibliotecas'; selectedTrastornoId = 't2'" class="p-3 bg-indigo-50/40 border border-indigo-100 hover:bg-indigo-50 rounded-xl cursor-pointer transition-all">
+                  <div class="flex items-center justify-between font-bold text-xs text-indigo-800">
+                    <span>Afectivos / Estado de Ánimo</span>
+                    <span class="bg-white/80 px-1.5 py-0.5 rounded text-[9px]">Depresión, Bipolar</span>
+                  </div>
+                  <p class="text-[10px] text-indigo-700/80 mt-1.5 leading-relaxed">Perturbaciones graves de la polaridad del afecto.</p>
+                </div>
+
+                <div @click="activeTab = 'bibliotecas'; selectedTrastornoId = 't1'" class="p-3 bg-emerald-50/40 border border-emerald-100 hover:bg-emerald-50 rounded-xl cursor-pointer transition-all">
+                  <div class="flex items-center justify-between font-bold text-xs text-emerald-800">
+                    <span>Espectro de Ansiedad</span>
+                    <span class="bg-white/80 px-1.5 py-0.5 rounded text-[9px]">TAG, Pánico, Fobias</span>
+                  </div>
+                  <p class="text-[10px] text-emerald-700/80 mt-1.5 leading-relaxed">Hipervigilancia, miedo difuso y tensión muscular crónica.</p>
+                </div>
+
+                <div @click="activeTab = 'bibliotecas'; selectedTrastornoId = 't4'" class="p-3 bg-rose-50/40 border border-rose-100 hover:bg-rose-50 rounded-xl cursor-pointer transition-all">
+                  <div class="flex items-center justify-between font-bold text-xs text-rose-800">
+                    <span>Personalidad</span>
+                    <span class="bg-white/80 px-1.5 py-0.5 rounded text-[9px]">Límite, Narcisista</span>
+                  </div>
+                  <p class="text-[10px] text-rose-700/80 mt-1.5 leading-relaxed">Patrones rígidos y desadaptativos del comportamiento adulto.</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- TAB 2: BIBLIOTECAS (FICHAS) -->
+        <div x-show="activeTab === 'bibliotecas'" class="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-fadeIn">
+          
+          <!-- Lista izquierda de trastornos -->
+          <div class="lg:col-span-4 space-y-4">
+            <div class="relative">
+              <input
+                type="text"
+                placeholder="Buscar trastorno o síntoma..."
+                x-model="searchQuery"
+                class="w-full p-2.5 pl-9 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-150 shadow-sm"
+              />
+              <div class="absolute left-3 top-3.5 text-slate-400">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                  <path stroke-linecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-white border border-slate-200/50 shadow-sm space-y-1.5 max-h-[500px] overflow-y-auto">
+              <h3 class="font-bold text-[10px] text-slate-400 uppercase tracking-widest mb-2 px-1">TRASTORNOS</h3>
+              <template x-for="t in getFilteredTrastornos()">
+                <div
+                  @click="selectedTrastornoId = t.id"
+                  class="p-3 rounded-xl cursor-pointer flex items-center justify-between border transition-all"
+                  :class="selectedTrastornoId === t.id ? 'bg-teal-50/50 border-teal-100' : 'hover:bg-slate-50/50 border-transparent'"
+                >
+                  <div class="min-w-0">
+                    <h4 class="text-xs font-bold truncate" :class="selectedTrastornoId === t.id ? 'text-teal-700 font-extrabold' : 'text-slate-700'" x-text="t.nombre"></h4>
+                    <div class="flex gap-2 text-[9px] font-bold text-slate-400 mt-1">
+                      <span>DSM: <span x-text="t.codigoDSM.split(' ')[0]"></span></span>
+                      <span>CIE: <span x-text="t.codigoCIE"></span></span>
+                    </div>
+                  </div>
+                  <span x-show="favorites.includes(t.id)" class="text-amber-400 text-xs shrink-0">★</span>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- Detalles del trastorno seleccionado -->
+          <div class="lg:col-span-8 space-y-5" x-data="{ t: null }" x-effect="t = trastornos.find(item => item.id === selectedTrastornoId)">
+            
+            <!-- Encabezado Ficha -->
+            <div class="p-5 rounded-2xl bg-white border border-slate-200/50 shadow-sm flex flex-wrap items-center justify-between gap-4">
+              <div class="space-y-1">
+                <span class="px-2.5 py-0.5 bg-teal-50 text-teal-700 border border-teal-100 rounded-full text-[9px] font-bold uppercase tracking-wider" x-text="t.categoria"></span>
+                <h2 class="text-xl font-extrabold text-slate-900" x-text="t.nombre"></h2>
+                <div class="flex flex-wrap gap-4 text-xs font-semibold text-slate-400 mt-1">
+                  <span>DSM-5-TR: <strong class="text-slate-700" x-text="t.codigoDSM"></strong></span>
+                  <span>CIE-11: <strong class="text-slate-700" x-text="t.codigoCIE"></strong></span>
+                  <span>Duración: <strong class="text-rose-500" x-text="t.duracionMinima"></strong></span>
+                </div>
+              </div>
+              <div class="flex gap-2">
+                <button 
+                  @click="toggleFavorite(t.id)"
+                  class="px-3 py-1.5 rounded-lg border text-xs font-bold transition-all"
+                  :class="favorites.includes(t.id) ? 'bg-amber-50 text-amber-600 border-amber-200' : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'"
+                  x-text="favorites.includes(t.id) ? '★ Favorito' : 'Marcar'"
+                ></button>
+                <button 
+                  @click="comparatorLeftId = t.id; activeTab = 'comparador'"
+                  class="px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-700 text-xs font-bold transition-all"
+                >⚖️ Comparar</button>
+              </div>
+            </div>
+
+            <!-- Bloques detallados -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              
+              <!-- Criterios DSM-5-TR -->
+              <div class="p-5 rounded-2xl bg-white border border-slate-200/50 shadow-sm space-y-3">
+                <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span>
+                  <h3 class="font-bold text-xs text-slate-800 uppercase tracking-wider">Criterios DSM-5-TR</h3>
+                </div>
+                <ul class="space-y-2 text-xs leading-relaxed text-slate-600 list-disc list-inside">
+                  <template x-for="c in t.criteriosDSM">
+                    <li x-text="c"></li>
+                  </template>
+                </ul>
+              </div>
+
+              <!-- Criterios CIE-11 -->
+              <div class="p-5 rounded-2xl bg-white border border-slate-200/50 shadow-sm space-y-3">
+                <div class="flex items-center gap-2 border-b border-slate-100 pb-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-teal-400"></span>
+                  <h3 class="font-bold text-xs text-slate-800 uppercase tracking-wider">Criterios CIE-11</h3>
+                </div>
+                <ul class="space-y-2 text-xs leading-relaxed text-slate-600 list-disc list-inside">
+                  <template x-for="c in t.criteriosCIE">
+                    <li x-text="c"></li>
+                  </template>
+                </ul>
+              </div>
+
+              <!-- Regla Nemotécnica -->
+              <div class="p-5 rounded-2xl bg-indigo-50/40 border border-indigo-100/50 shadow-sm md:col-span-2 space-y-1.5">
+                <h4 class="font-extrabold text-xs text-indigo-700 uppercase tracking-widest flex items-center gap-1.5">
+                  🧠 REGLA MNEMOTÉCNICA
+                </h4>
+                <p class="text-xs font-mono font-bold text-indigo-800/90" x-text="t.nemotecnia"></p>
+                <p class="text-[10px] text-indigo-600 font-medium">Usa esta frase para memorizar rápidamente los criterios clave del examen.</p>
+              </div>
+
+              <!-- Razonamiento Diferencial -->
+              <div class="p-5 rounded-2xl bg-white border border-slate-200/50 shadow-sm space-y-3 md:col-span-2">
+                <h3 class="font-bold text-xs text-rose-500 uppercase tracking-wider">Razonamiento Diagnóstico Diferencial</h3>
+                <p class="text-xs leading-relaxed text-slate-600" x-text="t.diagnosticoDiferencial"></p>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100 text-xs">
+                  <div>
+                    <strong class="text-[10px] text-slate-400 block uppercase tracking-widest mb-1.5">Criterios de Exclusión</strong>
+                    <div class="flex flex-wrap gap-1.5">
+                      <template x-for="ex in t.exclusiones">
+                        <span class="px-2 py-0.5 bg-rose-50 text-rose-600 border border-rose-100 rounded text-[10px] font-semibold" x-text="ex"></span>
+                      </template>
+                    </div>
+                  </div>
+                  <div>
+                    <strong class="text-[10px] text-slate-400 block uppercase tracking-widest mb-1.5">Comorbilidades habituales</strong>
+                    <div class="flex flex-wrap gap-1.5">
+                      <template x-for="co in t.comorbilidades">
+                        <span class="px-2 py-0.5 bg-amber-50 text-amber-600 border border-amber-100 rounded text-[10px] font-semibold" x-text="co"></span>
+                      </template>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Anotaciones Personales -->
+              <div class="p-5 rounded-2xl bg-white border border-slate-200/50 shadow-sm space-y-3 md:col-span-2">
+                <h3 class="font-bold text-xs text-slate-800 uppercase tracking-wider">Mis Anotaciones Clínicas</h3>
+                <textarea
+                  rows="2"
+                  x-model="activeNoteText"
+                  placeholder="Escribe consideraciones, detalles observados o preguntas del examen..."
+                  class="w-full p-2.5 rounded-xl text-xs bg-slate-50 border border-slate-100 focus:outline-none focus:ring-1 focus:ring-teal-100"
+                ></textarea>
+                <div class="flex justify-end">
+                  <button
+                    @click="saveNote(t.id)"
+                    class="px-4 py-2 bg-teal-500 hover:bg-teal-600 text-white font-bold text-xs rounded-xl transition-colors shadow-sm"
+                  >Guardar Nota</button>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+
+        <!-- TAB 3: COMPARADOR -->
+        <div x-show="activeTab === 'comparador'" class="space-y-6 animate-fadeIn" x-data="{ leftT: null, rightT: null }" x-effect="leftT = trastornos.find(item => item.id === comparatorLeftId); rightT = trastornos.find(item => item.id === comparatorRightId)">
+          
+          <div class="p-5 rounded-xl bg-white border border-slate-200/50 text-center max-w-xl mx-auto shadow-sm">
+            <h2 class="text-lg font-bold text-slate-900">⚖️ Comparador Clínico Cruzado</h2>
+            <p class="text-xs text-slate-400 mt-1">Confronta las diferencias de taxonomía y enfoque entre el DSM-5-TR y la CIE-11.</p>
+          </div>
+
+          <!-- Selectores -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-1">
+              <label class="text-[10px] text-slate-400 font-extrabold uppercase tracking-widest block">Trastorno Izquierdo</label>
+              <select
+                x-model="comparatorLeftId"
+                class="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-teal-100"
+              >
+                <template x-for="t in trastornos">
+                  <option :value="t.id" x-text="t.nombre"></option>
+                </template>
+              </select>
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-[10px] text-slate-400 font-extrabold uppercase tracking-widest block">Trastorno Derecho</label>
+              <select
+                x-model="comparatorRightId"
+                class="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-indigo-100"
+              >
+                <template x-for="t in trastornos">
+                  <option :value="t.id" x-text="t.nombre"></option>
+                </template>
+              </select>
+            </div>
+          </div>
+
+          <!-- Botón de comparación asistida por IA (Simulado localmente) -->
+          <div class="text-center">
+            <button
+              @click="simulateCompare()"
+              class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-teal-500 to-indigo-500 hover:from-teal-600 hover:to-indigo-600 text-white font-bold text-xs shadow-sm transition-all active:scale-95 flex items-center gap-2 mx-auto"
+            >
+              <span>✨ Obtener Análisis Comparativo de Diferencias Profundas</span>
+            </button>
+          </div>
+
+          <!-- Respuesta de Diferencias Profundas -->
+          <div x-show="aiExplanation" class="p-5 rounded-2xl bg-indigo-50/20 border border-indigo-100/50 shadow-sm space-y-3">
+            <div class="flex items-center justify-between border-b border-indigo-100/30 pb-2">
+              <h4 class="text-[10px] font-bold text-indigo-700 uppercase tracking-widest">Dictamen Académico Inteligente</h4>
+              <button @click="aiExplanation = ''" class="text-[10px] text-slate-400 hover:text-slate-600">Cerrar</button>
+            </div>
+            <div class="text-xs leading-relaxed text-slate-700 whitespace-pre-line font-serif" x-text="aiExplanation"></div>
+          </div>
+
+          <!-- Fichas Paralelas de Comparación -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            
+            <!-- Trastorno Izquierdo -->
+            <div class="p-5 rounded-2xl bg-white border border-slate-200/50 border-l-4 border-l-teal-400 shadow-sm space-y-4">
+              <div class="border-b border-slate-100 pb-2 flex justify-between items-start">
+                <div>
+                  <span class="text-[9px] bg-slate-50 px-1.5 py-0.5 rounded text-slate-400 font-bold uppercase" x-text="leftT.categoria"></span>
+                  <h3 class="font-bold text-sm text-slate-900 mt-1" x-text="leftT.nombre"></h3>
+                </div>
+                <div class="text-[10px] font-bold text-teal-600 text-right">
+                  <div x-text="'DSM: ' + leftT.codigoDSM.split(' ')[0]"></div>
+                  <div x-text="'CIE: ' + leftT.codigoCIE"></div>
+                </div>
+              </div>
+              <div class="text-xs leading-relaxed text-slate-600 space-y-3">
+                <p><strong>Enfoque Clínico:</strong> <span x-text="leftT.definicion"></span></p>
+                <p><strong>Criterios DSM-5-TR:</strong></p>
+                <ul class="list-disc list-inside pl-1 space-y-1">
+                  <template x-for="c in leftT.criteriosDSM.slice(0, 3)">
+                    <li x-text="c"></li>
+                  </template>
+                </ul>
+              </div>
+            </div>
+
+            <!-- Trastorno Derecho -->
+            <div class="p-5 rounded-2xl bg-white border border-slate-200/50 border-l-4 border-l-indigo-400 shadow-sm space-y-4">
+              <div class="border-b border-slate-100 pb-2 flex justify-between items-start">
+                <div>
+                  <span class="text-[9px] bg-slate-50 px-1.5 py-0.5 rounded text-slate-400 font-bold uppercase" x-text="rightT.categoria"></span>
+                  <h3 class="font-bold text-sm text-slate-900 mt-1" x-text="rightT.nombre"></h3>
+                </div>
+                <div class="text-[10px] font-bold text-indigo-600 text-right">
+                  <div x-text="'DSM: ' + rightT.codigoDSM.split(' ')[0]"></div>
+                  <div x-text="'CIE: ' + rightT.codigoCIE"></div>
+                </div>
+              </div>
+              <div class="text-xs leading-relaxed text-slate-600 space-y-3">
+                <p><strong>Enfoque Clínico:</strong> <span x-text="rightT.definicion"></span></p>
+                <p><strong>Criterios DSM-5-TR:</strong></p>
+                <ul class="list-disc list-inside pl-1 space-y-1">
+                  <template x-for="c in rightT.criteriosDSM.slice(0, 3)">
+                    <li x-text="c"></li>
+                  </template>
+                </ul>
+              </div>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- TAB 4: ÁRBOLES DE DECISIÓN -->
+        <div x-show="activeTab === 'decision_tree'" class="space-y-6 max-w-2xl mx-auto animate-fadeIn">
+          
+          <div class="p-5 rounded-xl bg-white border border-slate-200/50 text-center shadow-sm">
+            <h2 class="text-lg font-bold text-slate-900">🌿 Árbol de Descarte Diagnóstico</h2>
+            <p class="text-xs text-slate-400 mt-1">Resuelve bifurcaciones metodológicas para estructurar una hipótesis diagnóstica congruente.</p>
+          </div>
+
+          <div class="p-6 rounded-2xl bg-white border border-slate-200/50 shadow-md text-center space-y-6 min-h-[250px] flex flex-col justify-between">
+            
+            <!-- Si no es un nodo final -->
+            <template x-if="!arbolDecision[currentNodeKey].esFin">
+              <div class="my-auto space-y-4">
+                <span class="inline-block px-3 py-1 bg-teal-50 text-teal-700 border border-teal-100 rounded-full text-[10px] font-bold uppercase tracking-wider">Flujo metodológico activo</span>
+                <h3 class="text-sm md:text-base font-bold text-slate-800 leading-snug px-4" x-text="arbolDecision[currentNodeKey].pregunta"></h3>
+                <div class="flex justify-center gap-3 pt-3">
+                  <button
+                    @click="currentNodeKey = arbolDecision[currentNodeKey].si"
+                    class="px-5 py-2.5 bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-700 text-xs font-bold rounded-xl transition-all shadow-sm active:scale-95"
+                  >Sí, coincide</button>
+                  <button
+                    @click="currentNodeKey = arbolDecision[currentNodeKey].no"
+                    class="px-5 py-2.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl transition-all shadow-sm active:scale-95"
+                  >No, descartar</button>
+                </div>
+              </div>
+            </template>
+
+            <!-- Si se llega al resultado -->
+            <template x-if="arbolDecision[currentNodeKey].esFin">
+              <div class="my-auto space-y-4">
+                <span class="inline-block px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-100 rounded-full text-[10px] font-bold uppercase tracking-wider">Resultado del descarte</span>
+                <h3 class="text-base font-bold text-slate-900" x-text="arbolDecision[currentNodeKey].diagnostico"></h3>
+                <div class="p-4 rounded-xl bg-slate-50 text-xs text-left text-slate-600 border border-slate-100 space-y-1.5">
+                  <p><strong>Detalle:</strong> <span x-text="arbolDecision[currentNodeKey].explicacion"></span></p>
+                  <p class="text-teal-700"><strong>Guía académica:</strong> <span x-text="arbolDecision[currentNodeKey].sugerencia"></span></p>
+                </div>
+                <button
+                  @click="currentNodeKey = 'inicio'"
+                  class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl border border-slate-200"
+                >Reiniciar descarte</button>
+              </div>
+            </template>
+
+          </div>
+        </div>
+
+        <!-- TAB 5: DIAGNÓSTICO ASISTIDO -->
+        <div x-show="activeTab === 'analizador'" class="space-y-6 animate-fadeIn">
+          
+          <div class="p-4 rounded-xl bg-rose-50 border border-rose-100 text-xs text-rose-700 leading-relaxed">
+            <strong>Exclusivamente con fines de estudio:</strong> Este simulador heurístico y cognitivo asiste al alumno en el mapeo de criterios. No califica en absoluto como criterio clínico habilitante ni opinión diagnóstica médica oficial.
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Cuadro de entrada de narrativa -->
+            <div class="p-5 rounded-2xl bg-white border border-slate-200/50 shadow-sm lg:col-span-5 flex flex-col justify-between">
+              <div class="space-y-3">
+                <h3 class="font-bold text-sm text-slate-800">Narrativa del Caso Clínico</h3>
+                <p class="text-[11px] text-slate-400">Introduce quejas subjetivas, temporalidad observada y síntomas somáticos para mapearlos.</p>
+                
+                <!-- Atajos rápidos -->
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  <button 
+                    @click="caseInputText = 'Mujer de 35 años con preocupación persistente desde hace 8 meses, tensión muscular extrema en cuello, dolores de cabeza diarios e insomnio de conciliación debido a rumiaciones.'"
+                    class="px-2.5 py-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-semibold rounded-lg"
+                  >Ansiedad</button>
+                  <button 
+                    @click="caseInputText = 'Paciente de 21 años con desinterés general severo de un mes de evolución, tristeza profunda, llanto diario, pérdida notable de apetito y cansancio constante.'"
+                    class="px-2.5 py-1 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 text-[10px] font-semibold rounded-lg"
+                  >Depresión</button>
+                </div>
+
+                <textarea
+                  rows="5"
+                  x-model="caseInputText"
+                  placeholder="Redacte aquí las observaciones preliminares..."
+                  class="w-full p-2.5 rounded-xl text-xs bg-slate-50 border border-slate-200 focus:outline-none focus:ring-1 focus:ring-teal-150"
+                ></textarea>
+              </div>
+
+              <div class="pt-4 flex gap-2">
+                <button
+                  @click="analyzeCaseLocal()"
+                  class="w-full py-2.5 bg-teal-500 hover:bg-teal-600 text-white text-xs font-bold rounded-xl transition-all active:scale-95"
+                >Analizar Caso Clínico</button>
+              </div>
+            </div>
+
+            <!-- Panel de Resultados -->
+            <div class="lg:col-span-7">
+              
+              <!-- Si hay resultado -->
+              <template x-if="diagnosticResult">
+                <div class="p-5 rounded-2xl bg-white border border-slate-200/50 shadow-sm space-y-4">
+                  
+                  <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <span class="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Hipótesis sugerida</span>
+                      <h3 class="text-sm font-bold text-slate-900 mt-0.5" x-text="diagnosticResult.trastorno ? diagnosticResult.trastorno.nombre : 'Coincidencias insuficientes'"></h3>
+                    </div>
+                    <span x-show="diagnosticResult.trastorno" class="text-xs font-bold text-teal-600 bg-teal-50 px-2 py-1 rounded-lg border border-teal-100" x-text="'Match: ' + diagnosticResult.porcentajeMatch + '%'"></span>
+                  </div>
+
+                  <p x-show="diagnosticResult.mensaje" class="text-xs text-amber-600 bg-amber-50 p-2.5 rounded-lg border border-amber-100 italic" x-text="diagnosticResult.mensaje"></p>
+
+                  <template x-if="diagnosticResult.trastorno">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs leading-relaxed text-slate-600">
+                      <div class="p-3 bg-teal-50/20 rounded-lg border border-teal-100/50">
+                        <strong class="text-teal-700 uppercase text-[9px] block mb-1">Criterios Coincidentes</strong>
+                        <ul class="list-disc list-inside space-y-0.5">
+                          <template x-for="c in diagnosticResult.criteriosCumplidos">
+                            <li x-text="c"></li>
+                          </template>
+                        </ul>
+                      </div>
+                      <div class="p-3 bg-rose-50/20 rounded-lg border border-rose-100/50">
+                        <strong class="text-rose-700 uppercase text-[9px] block mb-1">Por Validar formalmente</strong>
+                        <ul class="list-disc list-inside space-y-0.5">
+                          <template x-for="c in diagnosticResult.criteriosFaltantes">
+                            <li x-text="c"></li>
+                          </template>
+                        </ul>
+                      </div>
+                    </div>
+                  </template>
+
+                  <!-- Preguntas de validación sugeridas -->
+                  <div class="space-y-1">
+                    <strong class="text-xs font-bold text-slate-700 block uppercase tracking-wider">Preguntas recomendadas para la entrevista clínica</strong>
+                    <template x-for="(q, idx) in diagnosticResult.preguntasAdicionales">
+                      <div class="p-2.5 bg-slate-50 text-xs text-slate-600 rounded-lg border border-slate-100">
+                        <span class="font-extrabold text-teal-600" x-text="'P' + (idx+1) + ':'"></span>
+                        <span x-text="q"></span>
+                      </div>
+                    </template>
+                  </div>
+
+                </div>
+              </template>
+
+              <!-- Si no hay resultado todavía -->
+              <template x-if="!diagnosticResult">
+                <div class="p-8 rounded-2xl border border-dashed border-slate-200 text-center text-slate-400 min-h-[250px] flex flex-col justify-center items-center bg-white shadow-sm">
+                  <span class="text-2xl">📋</span>
+                  <p class="text-xs font-semibold mt-2">Cargue una plantilla o redacte los síntomas en el cuadro de la izquierda para comenzar el análisis.</p>
+                </div>
+              </template>
+
+            </div>
+
+          </div>
+        </div>
+
+        <!-- TAB 6: EJERCICIOS Y FLASHCARDS -->
+        <div x-show="activeTab === 'ejercicios'" class="space-y-6 animate-fadeIn">
+          
+          <!-- Control superior y simulación de casos con IA -->
+          <div class="p-5 rounded-2xl bg-white border border-slate-200/50 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
+              <div>
+                <h3 class="font-bold text-sm text-slate-800">Ejercicios Clínicos y Flashcards</h3>
+                <p class="text-[11px] text-slate-400">Elige un caso de estudio cargado o simula un reactivo de examen diseñado por la IA de Gemini.</p>
+              </div>
+              <div class="flex gap-1.5">
+                <template x-for="c in casos">
+                  <button
+                    @click="selectedCasoId = c.id; casoAnswered = null; selectedDynamicCaso = null; dynamicAnswered = null"
+                    class="px-3 py-1 rounded-lg text-xs font-bold border transition-all"
+                    :class="selectedCasoId === c.id && !selectedDynamicCaso ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'"
+                    x-text="c.titulo.split(':')[0]"
+                  ></button>
+                </template>
+              </div>
+            </div>
+
+            <!-- Botones Generadores de IA Simulada -->
+            <div class="pt-3 border-t border-slate-100 flex flex-wrap gap-2 items-center">
+              <span class="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest mr-2">Generar caso dinámico (Gemini):</span>
+              <button @click="generateDynamicCase('Ansiedad')" class="px-2.5 py-1 bg-teal-50 hover:bg-teal-100 border border-teal-150 text-teal-700 rounded-lg text-[10px] font-bold active:scale-95 transition-all">Ansiedad</button>
+              <button @click="generateDynamicCase('Afectivo')" class="px-2.5 py-1 bg-teal-50 hover:bg-teal-100 border border-teal-150 text-teal-700 rounded-lg text-[10px] font-bold active:scale-95 transition-all">Afectivos</button>
+              <button @click="generateDynamicCase('Neurodesarrollo')" class="px-2.5 py-1 bg-teal-50 hover:bg-teal-100 border border-teal-150 text-teal-700 rounded-lg text-[10px] font-bold active:scale-95 transition-all">Neurodesarrollo</button>
+            </div>
+          </div>
+
+          <!-- Resolución de Casos -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Bloque Enunciado -->
+            <div class="p-5 rounded-2xl bg-white border border-slate-200/50 shadow-sm lg:col-span-7 space-y-3">
+              <span class="px-2.5 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-100 rounded-full text-[9px] font-bold uppercase" x-text="selectedDynamicCaso ? 'Simulado por Gemini AI' : 'Caso de Estudio Fijo'"></span>
+              <h3 class="font-bold text-sm text-slate-900" x-text="selectedDynamicCaso ? selectedDynamicCaso.titulo : casos.find(c => c.id === selectedCasoId).titulo"></h3>
+              <p class="text-xs leading-relaxed text-slate-600" x-text="selectedDynamicCaso ? selectedDynamicCaso.descripcion : casos.find(c => c.id === selectedCasoId).descripcion"></p>
+            </div>
+
+            <!-- Opciones y Diagnóstico -->
+            <div class="p-5 rounded-2xl bg-white border border-slate-200/50 shadow-sm lg:col-span-5 space-y-4" x-data="{ currentCaso: null }" x-effect="currentCaso = selectedDynamicCaso || casos.find(c => c.id === selectedCasoId)">
+              <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">¿Cuál es el diagnóstico diferencial más probable?</h4>
+              
+              <div class="space-y-1.5">
+                <template x-for="op in currentCaso.opciones">
+                  <button
+                    @click="selectedDynamicCaso ? dynamicAnswered = op.id : casoAnswered = op.id"
+                    :disabled="(selectedDynamicCaso ? dynamicAnswered : casoAnswered) !== null"
+                    class="w-full p-3 border rounded-xl text-xs font-semibold text-left transition-all flex flex-col gap-1.5"
+                    :class="[
+                      (selectedDynamicCaso ? dynamicAnswered === op.id : casoAnswered === op.id) ? (op.esCorrecta ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800') : 'border-slate-100 hover:bg-slate-50',
+                      ((selectedDynamicCaso ? dynamicAnswered : casoAnswered) !== null && op.esCorrecta) ? 'bg-emerald-50 border-emerald-100 text-emerald-800' : ''
+                    ]"
+                  >
+                    <div class="flex justify-between items-center w-full">
+                      <span x-text="op.texto"></span>
+                      <span x-show="(selectedDynamicCaso ? dynamicAnswered : casoAnswered) !== null && op.esCorrecta" class="text-[9px] font-bold text-emerald-600 uppercase tracking-wider">✓ Correcto</span>
+                    </div>
+                    
+                    <!-- Explicación -->
+                    <p x-show="selectedDynamicCaso ? dynamicAnswered === op.id : casoAnswered === op.id" class="text-[10px] font-normal leading-relaxed text-slate-500 pt-1 border-t border-slate-100" x-text="op.explicacion"></p>
+                  </button>
+                </template>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- SECCIÓN FLASHCARDS LEITNER -->
+          <div class="pt-6 border-t border-slate-200 max-w-xl mx-auto space-y-4">
+            <div class="flex justify-between items-center">
+              <div>
+                <h3 class="font-bold text-sm text-slate-800">Fichas de Autoevaluación (Leitner)</h3>
+                <p class="text-[10px] text-slate-400">Gira la ficha para verificar el conocimiento y clasificar su nivel.</p>
+              </div>
+              <span class="text-xs font-bold text-slate-400" x-text="'Card ' + (currentCardIndex + 1) + '/' + flashcards.length"></span>
+            </div>
+
+            <!-- Ficha Interactiva -->
+            <div 
+              @click="isCardFlipped = !isCardFlipped"
+              class="relative min-h-[200px] bg-white border border-slate-200/50 hover:border-slate-300 cursor-pointer shadow-sm rounded-2xl flex flex-col justify-between p-6 overflow-hidden transform hover:scale-[1.01] transition-all"
+            >
+              <div class="flex justify-between items-center text-[9px] text-slate-400 font-extrabold uppercase">
+                <span x-text="'Leitner Caja ' + flashcards[currentCardIndex].nivel"></span>
+                <span>Toque para girar</span>
+              </div>
+
+              <div class="my-auto py-3 text-center">
+                <!-- Frente: Pregunta -->
+                <h4 x-show="!isCardFlipped" class="text-sm md:text-base font-bold text-slate-800" x-text="flashcards[currentCardIndex].pregunta"></h4>
+                
+                <!-- Reverso: Respuesta -->
+                <div x-show="isCardFlipped" class="space-y-1.5 animate-fadeIn">
+                  <span class="text-[9px] font-bold text-teal-600 uppercase tracking-widest block">Respuesta de Criterio</span>
+                  <p class="text-xs md:text-sm font-semibold text-slate-600 leading-relaxed max-w-sm mx-auto" x-text="flashcards[currentCardIndex].respuesta"></p>
+                </div>
+              </div>
+
+              <div class="text-[9px] text-slate-300 text-center uppercase tracking-widest">ClinicalMind Study Kit</div>
+            </div>
+
+            <!-- Controles Leitner -->
+            <div x-show="isCardFlipped" class="flex justify-center gap-2 pt-1.5 animate-fadeIn">
+              <button
+                @click.stop="answerCard('hard')"
+                class="px-4 py-2 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl transition-all"
+              >🛑 Difícil (Reiniciar Caja)</button>
+              <button
+                @click.stop="answerCard('easy')"
+                class="px-4 py-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold rounded-xl transition-all"
+              >🚀 Fácil (Subir Caja)</button>
+            </div>
+
+          </div>
+
+        </div>
+
+        <!-- TAB 7: AJUSTES -->
+        <div x-show="activeTab === 'settings'" class="max-w-xl mx-auto space-y-6 animate-fadeIn">
+          
+          <div class="p-5 rounded-xl bg-white border border-slate-200/50 text-center shadow-sm">
+            <h2 class="text-lg font-bold text-slate-900">⚙️ Configuración del Entorno de Estudio</h2>
+            <p class="text-xs text-slate-400 mt-1">Adapta la legibilidad tipográfica y densidad según tu ritmo de repaso.</p>
+          </div>
+
+          <div class="p-6 rounded-2xl bg-white border border-slate-200/50 shadow-sm space-y-5">
+            
+            <!-- Escala tipográfica -->
+            <div class="space-y-2">
+              <span class="text-[10px] text-slate-400 font-extrabold uppercase tracking-widest block">Tamaño del Texto</span>
+              <div class="grid grid-cols-3 gap-2">
+                <button
+                  @click="fontSize = 'small'"
+                  class="p-2 border text-xs font-bold capitalize rounded-xl transition-all"
+                  :class="fontSize === 'small' ? 'bg-teal-50 border-teal-200 text-teal-700' : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'"
+                >Pequeño</button>
+                <button
+                  @click="fontSize = 'normal'"
+                  class="p-2 border text-xs font-bold capitalize rounded-xl transition-all"
+                  :class="fontSize === 'normal' ? 'bg-teal-50 border-teal-200 text-teal-700' : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'"
+                >Normal</button>
+                <button
+                  @click="fontSize = 'large'"
+                  class="p-2 border text-xs font-bold capitalize rounded-xl transition-all"
+                  :class="fontSize === 'large' ? 'bg-teal-50 border-teal-200 text-teal-700' : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'"
+                >Grande</button>
+              </div>
+            </div>
+
+            <!-- Densidad de elementos -->
+            <div class="space-y-2">
+              <span class="text-[10px] text-slate-400 font-extrabold uppercase tracking-widest block">Espaciado e Interfaz</span>
+              <div class="grid grid-cols-3 gap-2">
+                <button
+                  @click="density = 'compact'"
+                  class="p-2 border text-xs font-bold capitalize rounded-xl transition-all"
+                  :class="density === 'compact' ? 'bg-teal-50 border-teal-200 text-teal-700' : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'"
+                >Compacto</button>
+                <button
+                  @click="density = 'normal'"
+                  class="p-2 border text-xs font-bold capitalize rounded-xl transition-all"
+                  :class="density === 'normal' ? 'bg-teal-50 border-teal-200 text-teal-700' : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'"
+                >Estándar</button>
+                <button
+                  @click="density = 'cozy'"
+                  class="p-2 border text-xs font-bold capitalize rounded-xl transition-all"
+                  :class="density === 'cozy' ? 'bg-teal-50 border-teal-200 text-teal-700' : 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-600'"
+                >Espacioso</button>
+              </div>
+            </div>
+
+            <!-- Datos e historial -->
+            <div class="pt-4 border-t border-slate-100 space-y-2">
+              <h4 class="text-xs font-bold text-rose-500 uppercase tracking-wider">Resetear Perfil</h4>
+              <p class="text-[11px] text-slate-400">Si deseas reiniciar la racha de estudio, notas personales e historial para iniciar de cero.</p>
+              <button
+                @click="resetProfile()"
+                class="px-4 py-2 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl transition-all active:scale-95"
+              >Restablecer Historial Completo</button>
+            </div>
+
+          </div>
+        </div>
+
+      </main>
+
+      <!-- PIE DE PÁGINA -->
+      <footer class="py-6 text-center text-[11px] text-slate-400 border-t border-slate-100 max-w-5xl mx-auto w-full">
+        <p>© 2026 ClinicalMind. Manual diagnóstico estructurado interactivo para el estudio avanzado de psicopatología.</p>
+      </footer>
+
+    </div>
+
+  </div>
+
+  <script>
+    // Configuración completa de la aplicación reactiva con Alpine.js
+    function clinicalApp() {
+      return {
+        // Navegación
+        activeTab: 'dashboard',
+        fontSize: 'normal',
+        density: 'normal',
+        mobileMenuOpen: false,
+        searchQuery: '',
+        
+        // Items del Menú
+        menuItems: [
+          { id: 'dashboard', label: 'Dashboard', icon: `<svg class="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2H6a2 2 0 01-2-2v-4zM14 16a2 2 0 012-2h2a2 2 0 012 2v4a2 2 0 01-2 2h-2a2 2 0 01-2-2v-4z" /></svg>` },
+          { id: 'bibliotecas', label: 'Biblioteca Criterios', icon: `<svg class="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>` },
+          { id: 'comparador', label: 'Comparador Cruzado', icon: `<svg class="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" /></svg>` },
+          { id: 'decision_tree', label: 'Árbol Diagnóstico', icon: `<svg class="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 5.636l-3.536 3.536m0 5.656l3.536 3.536M9.172 9.172L5.636 5.636m3.536 9.192l-3.536 3.536M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>` },
+          { id: 'analizador', label: 'Diagnóstico Asistido', icon: `<svg class="w-full h-full" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round
